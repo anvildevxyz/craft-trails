@@ -163,7 +163,7 @@ class Trails extends Plugin
                 \craft\services\Gql::EVENT_REGISTER_GQL_SCHEMA_COMPONENTS,
                 function(\craft\events\RegisterGqlSchemaComponentsEvent $event) {
                     $event->queries['Trails'] = [
-                        'trails.logs:read' => ['label' => Craft::t('trails', 'View audit logs via GraphQL')],
+                        \anvildev\trails\gql\queries\TrailsQuery::SCHEMA_COMPONENT . ':read' => ['label' => Craft::t('trails', 'View audit logs via GraphQL')],
                     ];
                 }
             );
