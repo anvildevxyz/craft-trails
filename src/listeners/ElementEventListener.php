@@ -84,7 +84,9 @@ class ElementEventListener
 
             Event::on(Elements::class, Elements::EVENT_AFTER_DELETE_ELEMENT, function(ElementEvent $event) {
                 $element = $event->element;
-                if ($element->propagating || !$this->isElementIncluded($element)) {
+                // Craft deletes a draft when it applies it, and the Craft 6
+                // editor makes a draft on every edit: not a deletion to log.
+                if ($element->getIsDraft() || $element->getIsRevision() || $element->propagating || !$this->isElementIncluded($element)) {
                     return;
                 }
                 $this->audit->log('element.deleted', $element::class, $element->id, [
@@ -95,7 +97,7 @@ class ElementEventListener
 
             Event::on(Elements::class, Elements::EVENT_AFTER_RESTORE_ELEMENT, function(ElementEvent $event) {
                 $element = $event->element;
-                if ($element->propagating || !$this->isElementIncluded($element)) {
+                if ($element->getIsDraft() || $element->getIsRevision() || $element->propagating || !$this->isElementIncluded($element)) {
                     return;
                 }
                 $this->audit->log('element.restored', $element::class, $element->id, [
