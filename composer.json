@@ -1,7 +1,7 @@
 {
     "name": "anvildev/craft-trails",
     "description": "Enterprise-grade audit trail and compliance logging for Craft CMS",
-    "version": "1.2.1",
+    "version": "2.0.0-beta.1",
     "type": "craft-plugin",
     "keywords": [
         "craft",
@@ -24,8 +24,9 @@
         }
     ],
     "require": {
-        "php": "^8.2",
-        "craftcms/cms": "^5.0",
+        "php": "^8.5",
+        "craftcms/cms": "^6.0.0-beta.1",
+        "craftcms/yii2-adapter": "^6.0.0-beta.1",
         "aws/aws-sdk-php": "^3.300"
     },
     "require-dev": {
@@ -33,7 +34,7 @@
         "phpstan/phpstan": "^1.10.0",
         "craftcms/ecs": "dev-main",
         "craftcms/rector": "dev-main",
-        "phpunit/phpunit": "^9.5",
+        "phpunit/phpunit": "^12.0",
         "mockery/mockery": "^1.5",
         "codeception/codeception": "^5.2",
         "codeception/module-asserts": "^3.0",

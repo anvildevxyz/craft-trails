@@ -6,6 +6,7 @@ namespace anvildev\trails\query;
 
 use anvildev\trails\dto\AuditLogEntry;
 use anvildev\trails\dto\CursorResult;
+use anvildev\trails\helpers\ElementTypeNames;
 use anvildev\trails\services\TableRotationService;
 use Craft;
 
@@ -53,6 +54,12 @@ final class UnionQueryBuilder
 
             if ($value === null || $value === '' || $value === 0) {
                 continue;
+            }
+
+            // Logs from Craft 5 and Craft 6 store different names for the
+            // same core element class.
+            if ($field === 'elementType') {
+                $value = ElementTypeNames::equivalents((string) $value);
             }
 
             $conditions[] = [$field => $value];

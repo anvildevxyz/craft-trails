@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2.0.0-beta.1 - 2026-12-16
+
+The first release for Craft CMS 6. It requires Craft 6 and does not install on Craft 5: stay on 1.2.x for Craft 5. Craft 6 is itself in beta, so this release is a beta too. No schema change: existing audit logs, hashes and chains stay valid.
+
+### Added
+- Craft 6's content approval workflows are logged (workflow events).
+
+### Changed
+- Requires Craft CMS 6.0.0-beta.1 or later, `craftcms/yii2-adapter`, and PHP 8.5.
+- Log queries for one element match both the Craft 5 and the Craft 6 name of a core element class (for example `craft\elements\Entry` and `CraftCms\Cms\Entry\Elements\Entry`). An element's timeline shows its full history after an upgrade.
+
+### Fixed
+- Saving an entry no longer also logs a deletion. Craft deletes a draft when it applies it, and Craft 6's editor makes a draft on every edit.
+- The GDPR anonymization job removes personal data from the log metadata too.
+- Login, logout and failed-login events, and the Booked and Commerce event bridges, are logged on Craft 6.
+- The GraphQL schema builds on Craft 6.
+- Console commands run on Craft 6, and `trails/retention/purge --force` works.
+- MCP tools register and check permissions on Craft 6.
+- Log screens no longer fail on Craft 6 when a log value is empty.
+- RFC 3161 timestamp requests no longer fail now and then because of a nonce overflow.
+
 ## 1.2.1 - 2026-12-11
 
 ### Security

@@ -16,6 +16,7 @@ use anvildev\trails\listeners\BookedEventListener;
 use anvildev\trails\listeners\CommerceEventListener;
 use anvildev\trails\listeners\ElementEventListener;
 use anvildev\trails\listeners\SystemEventListener;
+use anvildev\trails\listeners\WorkflowEventListener;
 use anvildev\trails\models\Settings;
 use anvildev\trails\services\AuditService;
 use anvildev\trails\services\EventBridgeService;
@@ -31,6 +32,9 @@ use craft\services\UserPermissions;
 use craft\web\twig\variables\CraftVariable;
 use craft\web\UrlManager;
 use craft\web\View;
+use CraftCms\Cms\Mcp\CapabilityRegistry;
+use CraftCms\Cms\Mcp\Events\CollectingAdminInstructions as NativeCollectingAdminInstructions;
+use Illuminate\Support\Facades\Event as LaravelEvent;
 use yii\base\Event;
 
 /**
@@ -76,11 +80,23 @@ class Trails extends Plugin
         parent::init();
 
         Craft::setAlias('@trails', $this->getBasePath());
+        Craft::setAlias('@anvildev/trails', $this->getBasePath());
 
         $this->registerEventListeners();
-        $this->registerBuiltInBridges();
         $this->eventBridge->bindAll();
         $this->registerMcpTools();
+
+        // Craft 6 doesn't finish registering plugins in the by-handle lookup
+        // (Craft::$app->getPlugins()->getPlugin()) until after every plugin's
+        // own init() has run, so Booked/Commerce aren't found yet if looked up
+        // synchronously here. Defer to afterLoadPlugins, which fires once all
+        // plugins (Craft 5 natively, Craft 6 via the adapter's app()->booted()
+        // bridge) have finished loading. bindAll() above already set `bound`,
+        // so each listen() call below self-binds immediately — no second
+        // bindAll() needed.
+        Event::on(\craft\services\Plugins::class, \craft\services\Plugins::EVENT_AFTER_LOAD_PLUGINS, function() {
+            $this->registerBuiltInBridges();
+        });
 
         Event::on(UrlManager::class, UrlManager::EVENT_REGISTER_CP_URL_RULES, function(RegisterUrlRulesEvent $event) {
             $event->rules += [
@@ -201,6 +217,15 @@ class Trails extends Plugin
         Craft::info('Trails plugin loaded', __METHOD__);
     }
 
+    /**
+     * Any check for another plugin's presence (class_exists() +
+     * getPlugin()) belongs here, not inline in init() — this method only
+     * runs once every plugin's own init() has finished (see the
+     * EVENT_AFTER_LOAD_PLUGINS binding in init()). On Craft 6,
+     * getPlugin() doesn't find a plugin that's still loading, even one
+     * that loads earlier than this one, so the same check run directly
+     * from init() silently finds nothing.
+     */
     private function registerBuiltInBridges(): void
     {
         CommerceEventListener::register($this->eventBridge);
@@ -224,6 +249,31 @@ class Trails extends Plugin
      */
     private function registerCraftMcpTools(): void
     {
+        // Craft 6 replaced the whole registration mechanism, not just the
+        // namespace: craft\services\Mcp doesn't exist at all (class_exists()
+        // on it is false, not a fatal — it just means this guard needs
+        // checking first), and a plugin registers its tool types by calling
+        // register(...$types) on a container-resolved singleton instead of
+        // listening for an event. The admin-instructions hook kept the same
+        // shape but also switched mechanism: it's a real Laravel event now,
+        // dispatched through the global event() helper, not a Yii one.
+        if (class_exists(CapabilityRegistry::class)) {
+            app(CapabilityRegistry::class)->register(
+                \anvildev\trails\mcp\AuditLogTools::class,
+                \anvildev\trails\mcp\ActivityTools::class,
+                \anvildev\trails\mcp\IntegrityTools::class,
+            );
+
+            LaravelEvent::listen(
+                NativeCollectingAdminInstructions::class,
+                static function(NativeCollectingAdminInstructions $event): void {
+                    $event->instructions[] = 'Use the trails_* tools to search the audit log, summarise activity, and verify log integrity. They are read-only and redact personal data.';
+                },
+            );
+
+            return;
+        }
+
         if (!class_exists(\craft\services\Mcp::class)) {
             return;
         }
@@ -282,6 +332,7 @@ class Trails extends Plugin
         (new ElementEventListener($this->audit, $settings))->register();
         (new AuthEventListener($this->audit, $settings))->register();
         (new SystemEventListener($this->audit, $settings))->register();
+        (new WorkflowEventListener($this->audit, $settings))->register();
     }
 
     public function getCpNavItem(): ?array
