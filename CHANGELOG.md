@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.2.1 - 2026-12-11
+
+### Security
+- The GraphQL queries `trailsLogs`, `trailsLog`, `trailsSummary` and `trailsIntegrity` did not check the “View audit logs via GraphQL” (`trails.logs:read`) schema scope. Every GraphQL schema could read the audit log, the public schema included. The audit log holds user names, IP addresses, locations, request URLs and old and new field values. A schema now gets these queries only when it has the scope, and each resolver checks the scope again. All versions up to 1.2.0 are affected ([#32](https://github.com/anvildevxyz/craft-trails/issues/32)). After the update, run `php craft invalidate-tags/graphql`, because Craft can still serve GraphQL results that it cached before the update.
+
 ## 1.2.0 - 2026-11-08
 
 ### Added

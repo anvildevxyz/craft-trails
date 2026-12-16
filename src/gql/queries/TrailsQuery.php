@@ -8,12 +8,31 @@ use anvildev\trails\gql\types\TrailsLogType;
 use anvildev\trails\gql\types\TrailsSummaryType;
 use anvildev\trails\Trails;
 use Craft;
+use craft\helpers\Gql as GqlHelper;
+use GraphQL\Error\UserError;
 use GraphQL\Type\Definition\Type;
 
 class TrailsQuery
 {
+    /**
+     * The schema component that grants read access to the audit log. It is
+     * registered in Trails::init() as `trails.logs:read`.
+     */
+    public const SCHEMA_COMPONENT = 'trails.logs';
+
+    /**
+     * The audit log queries for the schema that is being built.
+     *
+     * A schema without `trails.logs:read` gets no Trails query at all, so a
+     * request for one fails with "Cannot query field" (#32). This includes
+     * the public schema, unless an admin grants it the scope.
+     */
     public static function getQueries(): array
     {
+        if (!self::canRead()) {
+            return [];
+        }
+
         return [
             'trailsLogs' => [
                 'type' => Type::listOf(TrailsLogType::getType()),
@@ -28,6 +47,7 @@ class TrailsQuery
                     'limit' => ['type' => Type::int()],
                 ],
                 'resolve' => function($root, array $args): array {
+                    self::requireRead();
                     $audit = Trails::getInstance()->audit;
                     $query = $audit->query();
 
@@ -67,6 +87,7 @@ class TrailsQuery
                     'id' => ['type' => Type::nonNull(Type::int())],
                 ],
                 'resolve' => function($root, array $args): ?array {
+                    self::requireRead();
                     $audit = Trails::getInstance()->audit;
                     $record = $audit->getLogById((int)$args['id']);
 
@@ -85,6 +106,7 @@ class TrailsQuery
                     'days' => ['type' => Type::int(), 'defaultValue' => 7],
                 ],
                 'resolve' => function($root, array $args): array {
+                    self::requireRead();
                     $days = (int)($args['days'] ?? 7);
                     $audit = Trails::getInstance()->audit;
                     $summary = $audit->getActivitySummary($days);
@@ -98,6 +120,7 @@ class TrailsQuery
                 'type' => TrailsIntegrityType::getType(),
                 'args' => [],
                 'resolve' => function($root, array $args): ?array {
+                    self::requireRead();
                     $data = Craft::$app->getCache()->get('trails:integrity:lastRun');
 
                     if ($data === false || $data === null) {
@@ -116,5 +139,26 @@ class TrailsQuery
                 'description' => 'Returns the result of the last integrity verification run, or null if none has been run.',
             ],
         ];
+    }
+
+    /**
+     * Whether the active GraphQL schema may read the audit log.
+     */
+    public static function canRead(): bool
+    {
+        return GqlHelper::canSchema(self::SCHEMA_COMPONENT, 'read');
+    }
+
+    /**
+     * Refuses a resolver call when the active schema lost the scope after the
+     * queries were registered, for example in a cached schema definition.
+     *
+     * @throws UserError
+     */
+    private static function requireRead(): void
+    {
+        if (!self::canRead()) {
+            throw new UserError('This schema cannot read the Trails audit log.');
+        }
     }
 }
