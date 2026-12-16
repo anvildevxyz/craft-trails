@@ -33,7 +33,8 @@ class UnionQueryBuilderTest extends TestCase
 
         $this->assertContains(['category'    => 'auth'],                    $conditions);
         $this->assertContains(['userId'      => 42],                        $conditions);
-        $this->assertContains(['elementType' => 'craft\\elements\\Entry'],  $conditions);
+        // Matches the Craft 6 name of the same class too.
+        $this->assertContains(['elementType' => ['craft\\elements\\Entry', 'CraftCms\\Cms\\Entry\\Elements\\Entry']], $conditions);
         $this->assertContains(['elementId'   => 99],                        $conditions);
         $this->assertContains(['ipAddress'   => '127.0.0.1'],               $conditions);
     }
